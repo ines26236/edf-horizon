@@ -1,0 +1,44 @@
+# Chaque nuit : retélécharge les données officielles (RTE éCO2mix, EDF Corse), les recalcule
+# et les republie dans data/. Le site lit data/ au lancement : rien à recompiler.
+# Une source en panne fait échouer la tâche, et le site garde les données de la veille.
+name: Mise à jour des données
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # 4 h 17 UTC, après la publication de la journée par RTE
+  workflow_dispatch: # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: write
+
+concurrency: maj-donnees
+
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Télécharger les données
+        run: python3 scripts/fetch_data.py
+
+      - name: Recalculer les jeux de l'outil
+        env:
+          DATA_OUT: data
+        run: |
+          python3 scripts/prepare_data.py
+          python3 scripts/prepare_corse.py
+
+      - name: Publier
+        run: |
+          git config user.name "EDF Horizon"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/*.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Données du $(date -u +%F)"
+          git push
