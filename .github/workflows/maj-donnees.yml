@@ -18,7 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # ref: main — la dernière version au moment où la tâche démarre, pas celle du déclenchement :
+      # deux lancements rapprochés (la nuit + un clic) s'enchaînent sans se marcher dessus
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -41,4 +45,5 @@ jobs:
           git add data/*.json
           git diff --cached --quiet && exit 0
           git commit -m "Données du $(date -u +%F)"
-          git push
+          # filet : si main a bougé entre-temps, nos données (les plus fraîches) l'emportent
+          git push || { git pull --rebase -X theirs origin main && git push; }
